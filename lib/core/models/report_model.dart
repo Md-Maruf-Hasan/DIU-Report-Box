@@ -12,7 +12,8 @@ class ReportModel {
   final String category;
   final String description;
   final List<String> imageUrls;
-  final String status; // 'submitted' | 'sms_sent' | 'in_progress' | 'resolved' | 'rejected'
+  final String
+      status; // 'submitted' | 'sms_sent' | 'in_progress' | 'resolved' | 'rejected'
   final String smsStatus; // 'pending' | 'sent' | 'failed'
   final int smsAttempts;
   final DateTime? createdAt;
@@ -91,8 +92,12 @@ class ReportModel {
       'status': status,
       'smsStatus': smsStatus,
       'smsAttempts': smsAttempts,
-      'createdAt': createdAt != null ? Timestamp.fromDate(createdAt!) : FieldValue.serverTimestamp(),
-      'updatedAt': updatedAt != null ? Timestamp.fromDate(updatedAt!) : FieldValue.serverTimestamp(),
+      'createdAt': createdAt != null
+          ? Timestamp.fromDate(createdAt!)
+          : FieldValue.serverTimestamp(),
+      'updatedAt': updatedAt != null
+          ? Timestamp.fromDate(updatedAt!)
+          : FieldValue.serverTimestamp(),
     };
   }
 }
@@ -143,7 +148,9 @@ class ReportNoteModel {
       'byName': byName,
       'text': text,
       'newStatus': newStatus,
-      'createdAt': createdAt != null ? Timestamp.fromDate(createdAt!) : FieldValue.serverTimestamp(),
+      'createdAt': createdAt != null
+          ? Timestamp.fromDate(createdAt!)
+          : FieldValue.serverTimestamp(),
     };
   }
 }

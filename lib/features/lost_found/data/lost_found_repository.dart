@@ -38,7 +38,8 @@ class LostFoundRepository {
             }
           }
           if (categoryFilter != null && categoryFilter != 'all') {
-            items = items.where((item) => item.category == categoryFilter).toList();
+            items =
+                items.where((item) => item.category == categoryFilter).toList();
           }
           final query = searchQuery?.trim().toLowerCase() ?? '';
           if (query.isNotEmpty) {
@@ -101,14 +102,24 @@ class LostFoundRepository {
   }
 
   Future<void> markResolved(String postId) async {
-    await _supabase.from('lost_found').update({
-      'status': 'resolved',
-      'updated_at': DateTime.now().toIso8601String(),
-    }).eq('id', postId);
+    await _supabase
+        .from('lost_found')
+        .update({
+          'status': 'resolved',
+          'updated_at': DateTime.now().toIso8601String(),
+        })
+        .eq('id', postId)
+        .select('id')
+        .single();
   }
 
   Future<void> deletePost(String postId) async {
-    await _supabase.from('lost_found').delete().eq('id', postId);
+    await _supabase
+        .from('lost_found')
+        .delete()
+        .eq('id', postId)
+        .select('id')
+        .single();
   }
 
   Future<void> reportContent({

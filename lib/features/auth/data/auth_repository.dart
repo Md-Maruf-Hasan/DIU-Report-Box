@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, SupabaseClient;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show Supabase, SupabaseClient;
 import '../../../app/constants.dart';
 import '../../../core/models/user_model.dart';
 
@@ -108,7 +109,8 @@ class AuthRepository {
   }
 
   Future<UserModel?> getUserProfile(String uid) async {
-    final data = await _supabase.from('users').select().eq('id', uid).maybeSingle();
+    final data =
+        await _supabase.from('users').select().eq('id', uid).maybeSingle();
     return data == null ? null : UserModel.fromSupabase(data);
   }
 
@@ -169,15 +171,15 @@ class AuthRepository {
             return UserModel.fromSupabase(rows.first);
           })
           .transform(
-        StreamTransformer<UserModel?, UserModel?>.fromHandlers(
-          handleError: (Object error, StackTrace stackTrace,
-              EventSink<UserModel?> sink) {
-            debugPrint(
-                '[AuthRepository] Falling back to auth user profile: $error');
-            sink.add(_fallbackUserModel(uid));
-          },
-        ),
-      );
+            StreamTransformer<UserModel?, UserModel?>.fromHandlers(
+              handleError: (Object error, StackTrace stackTrace,
+                  EventSink<UserModel?> sink) {
+                debugPrint(
+                    '[AuthRepository] Falling back to auth user profile: $error');
+                sink.add(_fallbackUserModel(uid));
+              },
+            ),
+          );
     } catch (error) {
       debugPrint('[AuthRepository] Falling back to auth user profile: $error');
       return Stream.value(_fallbackUserModel(uid));

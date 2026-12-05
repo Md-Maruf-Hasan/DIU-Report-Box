@@ -26,7 +26,8 @@ class QaPostModel {
     this.createdAt,
   });
 
-  String get displayName => isAnonymous ? 'Anonymous Student' : (authorName ?? 'Student');
+  String get displayName =>
+      isAnonymous ? 'Anonymous Student' : (authorName ?? 'Student');
 
   factory QaPostModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
@@ -69,7 +70,9 @@ class QaPostModel {
       'authorName': isAnonymous ? null : authorName,
       'likeCount': likeCount,
       'commentCount': commentCount,
-      'createdAt': createdAt != null ? Timestamp.fromDate(createdAt!) : FieldValue.serverTimestamp(),
+      'createdAt': createdAt != null
+          ? Timestamp.fromDate(createdAt!)
+          : FieldValue.serverTimestamp(),
     };
   }
 }
@@ -91,7 +94,8 @@ class CommentModel {
     this.createdAt,
   });
 
-  String get displayName => isAnonymous ? 'Anonymous' : (authorName ?? 'Student');
+  String get displayName =>
+      isAnonymous ? 'Anonymous' : (authorName ?? 'Student');
 
   factory CommentModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
@@ -122,7 +126,9 @@ class CommentModel {
       'isAnonymous': isAnonymous,
       'authorUid': isAnonymous ? null : authorUid,
       'authorName': isAnonymous ? null : authorName,
-      'createdAt': createdAt != null ? Timestamp.fromDate(createdAt!) : FieldValue.serverTimestamp(),
+      'createdAt': createdAt != null
+          ? Timestamp.fromDate(createdAt!)
+          : FieldValue.serverTimestamp(),
     };
   }
 }

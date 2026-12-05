@@ -55,7 +55,8 @@ class UserModel {
       role: data['role'] as String? ?? 'student',
       photoUrl: data['photo_url'] as String?,
       fcmTokens: List<String>.from(data['fcm_tokens'] as List? ?? const []),
-      createdAt: rawCreatedAt is String ? DateTime.tryParse(rawCreatedAt) : null,
+      createdAt:
+          rawCreatedAt is String ? DateTime.tryParse(rawCreatedAt) : null,
     );
   }
 
@@ -83,7 +84,9 @@ class UserModel {
       'role': role,
       'photoUrl': photoUrl,
       'fcmTokens': fcmTokens,
-      'createdAt': createdAt != null ? Timestamp.fromDate(createdAt!) : FieldValue.serverTimestamp(),
+      'createdAt': createdAt != null
+          ? Timestamp.fromDate(createdAt!)
+          : FieldValue.serverTimestamp(),
     };
   }
 

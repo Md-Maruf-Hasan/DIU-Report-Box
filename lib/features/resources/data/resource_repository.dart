@@ -74,7 +74,8 @@ class ResourceRepository {
         .stream(primaryKey: ['id'])
         .eq('uploader_uid', user.uid)
         .order('created_at', ascending: false)
-        .asyncMap((rows) async => Future.wait(rows.map(_withSignedAttachments)));
+        .asyncMap(
+            (rows) async => Future.wait(rows.map(_withSignedAttachments)));
   }
 
   Future<void> uploadResource({
@@ -92,7 +93,8 @@ class ResourceRepository {
     final user = _auth.currentUser;
     if (user == null) throw StateError('Must be logged in');
     if (files.length != fileKinds.length) {
-      throw ArgumentError('Every uploaded file must have a matching file kind.');
+      throw ArgumentError(
+          'Every uploaded file must have a matching file kind.');
     }
 
     final userData = await _supabase
@@ -171,7 +173,8 @@ class ResourceRepository {
 
   Future<ResourceModel> _withSignedAttachments(Map<String, dynamic> row) async {
     final resource = ResourceModel.fromSupabase(row);
-    final attachments = await Future.wait(resource.attachments.map((attachment) async {
+    final attachments =
+        await Future.wait(resource.attachments.map((attachment) async {
       if (attachment.kind == 'link') return attachment;
       return ResourceAttachment(
         kind: attachment.kind,

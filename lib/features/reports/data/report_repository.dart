@@ -111,7 +111,8 @@ class ReportRepository {
     final data = Map<String, dynamic>.from(result.first as Map);
     final refNo = data['ref_no'];
     if (refNo is! String || refNo.isEmpty) {
-      throw const FormatException('Report was created without a reference number.');
+      throw const FormatException(
+          'Report was created without a reference number.');
     }
     return refNo;
   }

@@ -77,7 +77,8 @@ class ResourceModel {
       term: data['term'] as String? ?? '',
       description: data['description'] as String?,
       attachments: rawAttachments
-          .map((a) => ResourceAttachment.fromMap(Map<String, dynamic>.from(a as Map)))
+          .map((a) =>
+              ResourceAttachment.fromMap(Map<String, dynamic>.from(a as Map)))
           .toList(),
       uploaderUid: data['uploaderUid'] as String? ?? '',
       uploaderName: data['uploaderName'] as String? ?? 'Student',
@@ -118,7 +119,8 @@ class ResourceModel {
       'course_title': courseTitle,
       'term': term,
       'description': description,
-      'attachments': attachments.map((attachment) => attachment.toMap()).toList(),
+      'attachments':
+          attachments.map((attachment) => attachment.toMap()).toList(),
       'uploader_uid': uploaderUid,
       'uploader_name': uploaderName,
       'status': status,
@@ -139,7 +141,9 @@ class ResourceModel {
       'uploaderUid': uploaderUid,
       'uploaderName': uploaderName,
       'status': status,
-      'createdAt': createdAt != null ? Timestamp.fromDate(createdAt!) : FieldValue.serverTimestamp(),
+      'createdAt': createdAt != null
+          ? Timestamp.fromDate(createdAt!)
+          : FieldValue.serverTimestamp(),
     };
   }
 }

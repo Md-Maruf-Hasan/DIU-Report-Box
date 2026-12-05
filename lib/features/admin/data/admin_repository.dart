@@ -18,15 +18,17 @@ class AdminRepository {
         .stream(primaryKey: ['id'])
         .eq('handled', false)
         .order('created_at', ascending: false)
-        .map((rows) => rows.map((row) => {
-              'id': row['id'],
-              'targetType': row['target_type'],
-              'targetId': row['target_id'],
-              'reason': row['reason'],
-              'byUid': row['by_uid'],
-              'handled': row['handled'],
-              'createdAt': row['created_at'],
-            }).toList());
+        .map((rows) => rows
+            .map((row) => {
+                  'id': row['id'],
+                  'targetType': row['target_type'],
+                  'targetId': row['target_id'],
+                  'reason': row['reason'],
+                  'byUid': row['by_uid'],
+                  'handled': row['handled'],
+                  'createdAt': row['created_at'],
+                })
+            .toList());
   }
 
   Future<void> resolveModerationReport(
@@ -60,7 +62,8 @@ class AdminRepository {
   }) async {
     final currentUid = _auth.currentUser?.uid;
     if (currentUid == null || currentUid != adminUid) {
-      throw StateError('The signed-in user does not match the report operator.');
+      throw StateError(
+          'The signed-in user does not match the report operator.');
     }
     await _supabase.rpc('set_report_status', params: {
       'p_report_id': reportId,
@@ -86,13 +89,15 @@ class AdminRepository {
         .stream(primaryKey: ['id'])
         .eq('department_id', departmentId)
         .order('name')
-        .map((rows) => rows.map((row) => {
-              'id': row['id'],
-              'name': row['name'],
-              'phone': row['phone'],
-              'active': row['active'],
-              'categories': row['categories'],
-            }).toList());
+        .map((rows) => rows
+            .map((row) => {
+                  'id': row['id'],
+                  'name': row['name'],
+                  'phone': row['phone'],
+                  'active': row['active'],
+                  'categories': row['categories'],
+                })
+            .toList());
   }
 
   Future<void> saveMaintenanceContact({

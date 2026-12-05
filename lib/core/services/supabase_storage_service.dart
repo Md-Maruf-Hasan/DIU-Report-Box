@@ -51,7 +51,8 @@ class SupabaseStorageService {
       final supabaseUri = Uri.tryParse(AppConstants.supabaseUrl);
       if (supabaseUri != null && uri.host == supabaseUri.host) {
         final segments = uri.pathSegments;
-        final bucketIndex = segments.indexOf(AppConstants.supabaseStorageBucket);
+        final bucketIndex =
+            segments.indexOf(AppConstants.supabaseStorageBucket);
         if (bucketIndex >= 0 &&
             bucketIndex + 1 < segments.length &&
             segments.contains('public')) {
