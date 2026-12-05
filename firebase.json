@@ -15,7 +15,6 @@
       ]
     }
   ],
-
   "emulators": {
     "auth": {
       "port": 9099
@@ -31,5 +30,30 @@
       "port": 4000
     },
     "singleProjectMode": true
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "reportbox-e588f",
+          "appId": "1:353169000802:android:494cc81852e2749a13043b",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "reportbox-e588f",
+          "configurations": {
+            "android": "1:353169000802:android:494cc81852e2749a13043b",
+            "web": "1:353169000802:web:c3c42bbca4c1365e13043b"
+          }
+        }
+      }
+    }
+  },
+  "auth": {
+    "providers": {
+      "emailPassword": true
+    }
   }
 }

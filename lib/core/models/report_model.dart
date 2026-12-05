@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'supabase_model_utils.dart';
 
 class ReportModel {
   final String id;
@@ -56,6 +57,26 @@ class ReportModel {
     );
   }
 
+  factory ReportModel.fromSupabase(Map<String, dynamic> data) {
+    return ReportModel(
+      id: data['id'] as String,
+      refNo: data['ref_no'] as String? ?? 'R-0000',
+      reporterUid: data['reporter_uid'] as String? ?? '',
+      reporterName: data['reporter_name'] as String? ?? 'Student',
+      departmentId: data['department_id'] as String? ?? '',
+      roomId: data['room_id'] as String? ?? '',
+      roomNo: data['room_no'] as String? ?? '',
+      category: data['category'] as String? ?? 'General',
+      description: data['description'] as String? ?? '',
+      imageUrls: supabaseStringList(data['image_paths']),
+      status: data['status'] as String? ?? 'submitted',
+      smsStatus: data['sms_status'] as String? ?? 'pending',
+      smsAttempts: (data['sms_attempts'] as num?)?.toInt() ?? 0,
+      createdAt: supabaseDateTime(data['created_at']),
+      updatedAt: supabaseDateTime(data['updated_at']),
+    );
+  }
+
   Map<String, dynamic> toMap() {
     return {
       'refNo': refNo,
@@ -102,6 +123,17 @@ class ReportNoteModel {
       text: data['text'] as String? ?? '',
       newStatus: data['newStatus'] as String?,
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
+    );
+  }
+
+  factory ReportNoteModel.fromSupabase(Map<String, dynamic> data) {
+    return ReportNoteModel(
+      id: data['id'] as String,
+      byUid: data['by_uid'] as String? ?? '',
+      byName: data['by_name'] as String? ?? 'Staff',
+      text: data['text'] as String? ?? '',
+      newStatus: data['new_status'] as String?,
+      createdAt: supabaseDateTime(data['created_at']),
     );
   }
 

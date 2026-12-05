@@ -1,0 +1,5 @@
+[functions.report-created]
+verify_jwt = false
+
+[functions.retry-failed-sms]
+verify_jwt = false

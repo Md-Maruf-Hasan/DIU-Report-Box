@@ -1,58 +1,55 @@
 import 'dart:io';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 import '../../../core/models/lost_found_model.dart';
 import '../../../core/services/supabase_storage_service.dart';
 
 class LostFoundRepository {
-  final FirebaseFirestore _firestore;
+  final SupabaseClient _supabase;
   final SupabaseStorageService _storage;
   final FirebaseAuth _auth;
 
   LostFoundRepository({
-    FirebaseFirestore? firestore,
+    SupabaseClient? supabase,
     SupabaseStorageService? storage,
     FirebaseAuth? auth,
-  })  : _firestore = firestore ?? FirebaseFirestore.instance,
+  })  : _supabase = supabase ?? Supabase.instance.client,
         _storage = storage ?? SupabaseStorageService(),
         _auth = auth ?? FirebaseAuth.instance;
 
   Stream<List<LostFoundModel>> watchFeed({
-    String? typeFilter, // null, 'lost', 'found', 'resolved'
+    String? typeFilter,
     String? categoryFilter,
     String? searchQuery,
   }) {
-    Query query = _firestore.collection('lostFound');
-
-    if (typeFilter == 'resolved') {
-      query = query.where('status', isEqualTo: 'resolved');
-    } else {
-      query = query.where('status', isEqualTo: 'open');
-      if (typeFilter != null && typeFilter != 'all') {
-        query = query.where('type', isEqualTo: typeFilter);
-      }
-    }
-
-    if (categoryFilter != null && categoryFilter != 'all') {
-      query = query.where('category', isEqualTo: categoryFilter);
-    }
-
-    query = query.orderBy('createdAt', descending: true);
-
-    return query.snapshots().map((snapshot) {
-      final list = snapshot.docs
-          .map((doc) => LostFoundModel.fromFirestore(doc))
-          .toList();
-      if (searchQuery != null && searchQuery.trim().isNotEmpty) {
-        final q = searchQuery.trim().toLowerCase();
-        return list
-            .where((item) =>
-                item.title.toLowerCase().contains(q) ||
-                item.description.toLowerCase().contains(q))
-            .toList();
-      }
-      return list;
-    });
+    return _supabase
+        .from('lost_found')
+        .stream(primaryKey: ['id'])
+        .order('created_at', ascending: false)
+        .asyncMap((rows) async {
+          var items = await Future.wait(rows.map(_withSignedImages));
+          if (typeFilter == 'resolved') {
+            items = items.where((item) => item.status == 'resolved').toList();
+          } else {
+            items = items.where((item) => item.status == 'open').toList();
+            if (typeFilter != null && typeFilter != 'all') {
+              items = items.where((item) => item.type == typeFilter).toList();
+            }
+          }
+          if (categoryFilter != null && categoryFilter != 'all') {
+            items = items.where((item) => item.category == categoryFilter).toList();
+          }
+          final query = searchQuery?.trim().toLowerCase() ?? '';
+          if (query.isNotEmpty) {
+            items = items
+                .where((item) =>
+                    item.title.toLowerCase().contains(query) ||
+                    item.description.toLowerCase().contains(query))
+                .toList();
+          }
+          return items;
+        });
   }
 
   Future<void> createPost({
@@ -66,24 +63,22 @@ class LostFoundRepository {
     String? contact,
   }) async {
     final user = _auth.currentUser;
-    if (user == null) throw Exception('Must be logged in');
+    if (user == null) throw StateError('Must be logged in');
 
-    final userDoc = await _firestore.collection('users').doc(user.uid).get();
-    final authorName = userDoc.data()?['name'] ?? 'Student';
-
-    final docRef = _firestore.collection('lostFound').doc();
-    final postId = docRef.id;
-
-    // Upload up to 3 images to Supabase Storage
-    final List<String> imageUrls = [];
-    for (int i = 0; i < imageFiles.length && i < 3; i++) {
-      final file = imageFiles[i];
-      final url = await _storage.uploadFile(
-        file: file,
+    final userData = await _supabase
+        .from('users')
+        .select('name')
+        .eq('id', user.uid)
+        .maybeSingle();
+    final authorName = userData?['name'] as String? ?? 'Student';
+    final postId = const Uuid().v4();
+    final imagePaths = <String>[];
+    for (var i = 0; i < imageFiles.length && i < 3; i++) {
+      imagePaths.add(await _storage.uploadFile(
+        file: imageFiles[i],
         folder: '${user.uid}/lostFound/$postId',
         contentType: 'image/jpeg',
-      );
-      imageUrls.add(url);
+      ));
     }
 
     final post = LostFoundModel(
@@ -94,7 +89,7 @@ class LostFoundRepository {
       category: category,
       location: location,
       date: date,
-      imageUrls: imageUrls,
+      imageUrls: imagePaths,
       contact: contact,
       status: 'open',
       authorUid: user.uid,
@@ -102,19 +97,18 @@ class LostFoundRepository {
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     );
-
-    await docRef.set(post.toMap());
+    await _supabase.from('lost_found').insert(post.toSupabaseMap());
   }
 
   Future<void> markResolved(String postId) async {
-    await _firestore.collection('lostFound').doc(postId).update({
+    await _supabase.from('lost_found').update({
       'status': 'resolved',
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+      'updated_at': DateTime.now().toIso8601String(),
+    }).eq('id', postId);
   }
 
   Future<void> deletePost(String postId) async {
-    await _firestore.collection('lostFound').doc(postId).delete();
+    await _supabase.from('lost_found').delete().eq('id', postId);
   }
 
   Future<void> reportContent({
@@ -122,14 +116,33 @@ class LostFoundRepository {
     required String reason,
   }) async {
     final user = _auth.currentUser;
-    if (user == null) return;
-    await _firestore.collection('moderationReports').add({
-      'targetType': 'lostFound',
-      'targetId': targetId,
+    if (user == null) throw StateError('Must be logged in');
+    await _supabase.from('moderation_reports').insert({
+      'target_type': 'lostFound',
+      'target_id': targetId,
       'reason': reason,
-      'byUid': user.uid,
-      'handled': false,
-      'createdAt': FieldValue.serverTimestamp(),
+      'by_uid': user.uid,
     });
+  }
+
+  Future<LostFoundModel> _withSignedImages(Map<String, dynamic> row) async {
+    final model = LostFoundModel.fromSupabase(row);
+    final urls = await Future.wait(model.imageUrls.map(_storage.resolveUrl));
+    return LostFoundModel(
+      id: model.id,
+      type: model.type,
+      title: model.title,
+      description: model.description,
+      category: model.category,
+      location: model.location,
+      date: model.date,
+      imageUrls: urls,
+      contact: model.contact,
+      status: model.status,
+      authorUid: model.authorUid,
+      authorName: model.authorName,
+      createdAt: model.createdAt,
+      updatedAt: model.updatedAt,
+    );
   }
 }

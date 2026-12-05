@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'supabase_model_utils.dart';
 
 class LostFoundModel {
   final String id;
@@ -53,6 +54,44 @@ class LostFoundModel {
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
     );
+  }
+
+  factory LostFoundModel.fromSupabase(Map<String, dynamic> data) {
+    return LostFoundModel(
+      id: data['id'] as String,
+      type: data['type'] as String? ?? 'lost',
+      title: data['title'] as String? ?? '',
+      description: data['description'] as String? ?? '',
+      category: data['category'] as String? ?? 'Other',
+      location: data['location'] as String? ?? '',
+      date: supabaseDateTime(data['event_date']) ?? DateTime.now(),
+      imageUrls: supabaseStringList(data['image_paths']),
+      contact: data['contact'] as String?,
+      status: data['status'] as String? ?? 'open',
+      authorUid: data['author_uid'] as String? ?? '',
+      authorName: data['author_name'] as String? ?? 'Student',
+      createdAt: supabaseDateTime(data['created_at']),
+      updatedAt: supabaseDateTime(data['updated_at']),
+    );
+  }
+
+  Map<String, dynamic> toSupabaseMap() {
+    return {
+      'id': id,
+      'type': type,
+      'title': title,
+      'description': description,
+      'category': category,
+      'location': location,
+      'event_date': date.toIso8601String(),
+      'image_paths': imageUrls,
+      'contact': contact,
+      'status': status,
+      'author_uid': authorUid,
+      'author_name': authorName,
+      if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
+      if (updatedAt != null) 'updated_at': updatedAt!.toIso8601String(),
+    };
   }
 
   Map<String, dynamic> toMap() {

@@ -1,55 +1,56 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'app/constants.dart';
 import 'app/demo_preview.dart';
 import 'app/router.dart';
 import 'app/theme.dart';
-import 'core/services/fcm_service.dart';
+import 'firebase_options.dart';
 
 bool _firebaseInitFailed = false;
 
 bool get useDemoMode => AppConstants.demoPreview || _firebaseInitFailed;
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   if (!AppConstants.demoPreview) {
     try {
-      await Firebase.initializeApp();
-      FirebaseFirestore.instance.settings = const Settings(
-        persistenceEnabled: true,
-        cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+      // Initialize Firebase
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
       );
-      await FcmService.initialize();
     } catch (e) {
       debugPrint('[Firebase] Initialization failed: $e');
       debugPrint('[Firebase] Falling back to demo preview mode.');
       _firebaseInitFailed = true;
     }
 
-    if (!_firebaseInitFailed &&
-        AppConstants.supabaseUrl.isNotEmpty &&
-        AppConstants.supabaseAnonKey.isNotEmpty) {
-      try {
-        await Supabase.initialize(
-          url: AppConstants.supabaseUrl,
-          publishableKey: AppConstants.supabaseAnonKey,
-          accessToken: () async {
-            final user = FirebaseAuth.instance.currentUser;
-            return await user?.getIdToken();
-          },
+    if (!_firebaseInitFailed) {
+      if (AppConstants.supabaseUrl.isNotEmpty &&
+          AppConstants.supabaseAnonKey.isNotEmpty) {
+        try {
+          await Supabase.initialize(
+            url: AppConstants.supabaseUrl,
+            publishableKey: AppConstants.supabaseAnonKey,
+            accessToken: () async {
+              final user = FirebaseAuth.instance.currentUser;
+              return await user?.getIdToken();
+            },
+          );
+          debugPrint('[Supabase] Initialized successfully.');
+        } catch (e) {
+          debugPrint('[Supabase] Initialization failed: $e');
+        }
+      } else {
+        debugPrint(
+          '[Supabase] Not configured; pass SUPABASE_URL and SUPABASE_ANON_KEY.',
         );
-      } catch (e) {
-        debugPrint('[Supabase] Initialization failed; uploads are unavailable: $e');
       }
-    } else if (!_firebaseInitFailed) {
-      debugPrint(
-        '[Supabase] URL or publishable key is missing; file uploads will be unavailable.',
-      );
     }
   }
 

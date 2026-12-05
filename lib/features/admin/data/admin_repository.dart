@@ -1,49 +1,54 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/models/report_model.dart';
 
 class AdminRepository {
-  final FirebaseFirestore _firestore;
-  final FirebaseFunctions _functions;
+  final SupabaseClient _supabase;
+  final FirebaseAuth _auth;
 
   AdminRepository({
-    FirebaseFirestore? firestore,
-    FirebaseFunctions? functions,
-  })  : _firestore = firestore ?? FirebaseFirestore.instance,
-        _functions = functions ?? FirebaseFunctions.instance;
+    SupabaseClient? supabase,
+    FirebaseAuth? auth,
+  })  : _supabase = supabase ?? Supabase.instance.client,
+        _auth = auth ?? FirebaseAuth.instance;
 
   Stream<List<Map<String, dynamic>>> watchModerationQueue() {
-    return _firestore
-        .collection('moderationReports')
-        .where('handled', isEqualTo: false)
-        .orderBy('createdAt', descending: true)
-        .snapshots()
-        .map((snapshot) => snapshot.docs.map((doc) => {'id': doc.id, ...doc.data()}).toList());
+    return _supabase
+        .from('moderation_reports')
+        .stream(primaryKey: ['id'])
+        .eq('handled', false)
+        .order('created_at', ascending: false)
+        .map((rows) => rows.map((row) => {
+              'id': row['id'],
+              'targetType': row['target_type'],
+              'targetId': row['target_id'],
+              'reason': row['reason'],
+              'byUid': row['by_uid'],
+              'handled': row['handled'],
+              'createdAt': row['created_at'],
+            }).toList());
   }
 
-  Future<void> resolveModerationReport(String reportId, bool deleteContent, String targetType, String targetId) async {
-    if (deleteContent) {
-      if (targetType == 'lostFound') {
-        await _firestore.collection('lostFound').doc(targetId).delete();
-      } else if (targetType == 'qa_post') {
-        await _firestore.collection('qaPosts').doc(targetId).delete();
-      } else if (targetType == 'resource') {
-        await _firestore.collection('resources').doc(targetId).delete();
-      }
-    }
-
-    await _firestore.collection('moderationReports').doc(reportId).update({
-      'handled': true,
-      'handledAt': FieldValue.serverTimestamp(),
+  Future<void> resolveModerationReport(
+    String reportId,
+    bool deleteContent,
+    String targetType,
+    String targetId,
+  ) async {
+    await _supabase.rpc('resolve_moderation_report', params: {
+      'p_report_id': reportId,
+      'p_delete_content': deleteContent,
+      'p_target_type': targetType,
+      'p_target_id': targetId,
     });
   }
 
   Stream<List<ReportModel>> watchAllReports() {
-    return _firestore
-        .collection('reports')
-        .orderBy('createdAt', descending: true)
-        .snapshots()
-        .map((snapshot) => snapshot.docs.map((doc) => ReportModel.fromFirestore(doc)).toList());
+    return _supabase
+        .from('reports')
+        .stream(primaryKey: ['id'])
+        .order('created_at', ascending: false)
+        .map((rows) => rows.map(ReportModel.fromSupabase).toList());
   }
 
   Future<void> updateReportStatus({
@@ -53,42 +58,41 @@ class AdminRepository {
     required String adminName,
     String? noteText,
   }) async {
-    final batch = _firestore.batch();
-    final reportRef = _firestore.collection('reports').doc(reportId);
-
-    batch.update(reportRef, {
-      'status': newStatus,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-
-    if (noteText != null && noteText.trim().isNotEmpty) {
-      final noteRef = reportRef.collection('notes').doc();
-      batch.set(noteRef, {
-        'byUid': adminUid,
-        'byName': adminName,
-        'text': noteText.trim(),
-        'newStatus': newStatus,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+    final currentUid = _auth.currentUser?.uid;
+    if (currentUid == null || currentUid != adminUid) {
+      throw StateError('The signed-in user does not match the report operator.');
     }
-
-    await batch.commit();
+    await _supabase.rpc('set_report_status', params: {
+      'p_report_id': reportId,
+      'p_new_status': newStatus,
+      'p_note': noteText,
+    });
   }
 
   Future<int> retryFailedSms() async {
-    final callable = _functions.httpsCallable('retryFailedSms');
-    final result = await callable.call();
-    final data = Map<String, dynamic>.from(result.data as Map);
-    return data['retriedCount'] as int? ?? 0;
+    final response = await _supabase.functions.invoke('retry-failed-sms');
+    final data = response.data;
+    if (data is! Map || data['retriedCount'] is! int) {
+      throw const FormatException('Unexpected SMS retry response.');
+    }
+    return data['retriedCount'] as int;
   }
 
-  Stream<List<Map<String, dynamic>>> watchDepartmentContacts(String departmentId) {
-    return _firestore
-        .collection('departments')
-        .doc(departmentId)
-        .collection('maintenanceContacts')
-        .snapshots()
-        .map((snap) => snap.docs.map((d) => {'id': d.id, ...d.data()}).toList());
+  Stream<List<Map<String, dynamic>>> watchDepartmentContacts(
+    String departmentId,
+  ) {
+    return _supabase
+        .from('maintenance_contacts')
+        .stream(primaryKey: ['id'])
+        .eq('department_id', departmentId)
+        .order('name')
+        .map((rows) => rows.map((row) => {
+              'id': row['id'],
+              'name': row['name'],
+              'phone': row['phone'],
+              'active': row['active'],
+              'categories': row['categories'],
+            }).toList());
   }
 
   Future<void> saveMaintenanceContact({
@@ -99,18 +103,22 @@ class AdminRepository {
     required bool active,
     List<String> categories = const [],
   }) async {
-    final contactsCol = _firestore
-        .collection('departments')
-        .doc(departmentId)
-        .collection('maintenanceContacts');
-
-    final docRef = contactId != null ? contactsCol.doc(contactId) : contactsCol.doc();
-
-    await docRef.set({
+    final values = {
+      'department_id': departmentId,
       'name': name.trim(),
       'phone': phone.trim(),
       'active': active,
       'categories': categories,
-    }, SetOptions(merge: true));
+    };
+    if (contactId == null) {
+      await _supabase.from('maintenance_contacts').insert(values);
+    } else {
+      await _supabase
+          .from('maintenance_contacts')
+          .update(values)
+          .eq('id', contactId)
+          .select('id')
+          .single();
+    }
   }
 }

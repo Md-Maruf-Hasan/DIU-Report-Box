@@ -8,8 +8,38 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 });
 
 final authStateChangesProvider = StreamProvider<User?>((ref) {
-  return ref.watch(authRepositoryProvider).authStateChanges;
+  return ref.watch(authRepositoryProvider).userChanges;
 });
+
+String formatAuthError(Object error) {
+  if (error is FirebaseAuthException) {
+    switch (error.code) {
+      case 'configuration-not-found':
+        return 'Firebase Authentication is not configured for this project. Enable Email/Password sign-in in Firebase Authentication.';
+      case 'email-already-in-use':
+        return 'An account already exists for that email address.';
+      case 'invalid-email':
+        return 'Please enter a valid email address.';
+      case 'invalid-email-domain':
+        return error.message ?? 'Only university emails are allowed.';
+      case 'weak-password':
+        return 'Password is too weak. Use at least 8 characters with a letter and a number.';
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Invalid email or password.';
+      case 'user-disabled':
+        return 'This account has been disabled.';
+      case 'too-many-requests':
+        return 'Too many attempts. Please wait a moment and try again.';
+      case 'network-request-failed':
+        return 'Network error. Check your internet connection and try again.';
+      default:
+        return error.message ?? 'Authentication failed (${error.code}).';
+    }
+  }
+  return error.toString().replaceAll('Exception: ', '');
+}
 
 final currentUserProfileProvider = StreamProvider<UserModel?>((ref) {
   final authUser = ref.watch(authStateChangesProvider).value;
@@ -21,6 +51,12 @@ class AuthController extends StateNotifier<AsyncValue<void>> {
   final AuthRepository _repository;
 
   AuthController(this._repository) : super(const AsyncValue.data(null));
+
+  void clearError() {
+    if (state.hasError) {
+      state = const AsyncValue.data(null);
+    }
+  }
 
   Future<bool> signIn(String email, String password) async {
     state = const AsyncValue.loading();

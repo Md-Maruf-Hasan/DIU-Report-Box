@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../app/demo_mode.dart';
 import '../../../core/validators.dart';
 import 'auth_providers.dart';
 
@@ -14,6 +15,16 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   bool _emailSent = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (mounted && !ref.read(demoModeProvider)) {
+        ref.read(authControllerProvider.notifier).clearError();
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -105,7 +116,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                             border: Border.all(color: Colors.red.shade200),
                           ),
                           child: Text(
-                            authState.error.toString(),
+                            formatAuthError(authState.error!),
                             style: TextStyle(color: Colors.red.shade800),
                           ),
                         ),

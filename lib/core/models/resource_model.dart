@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'supabase_model_utils.dart';
 
 class ResourceAttachment {
   final String kind; // 'image' | 'pdf' | 'link'
@@ -83,6 +84,46 @@ class ResourceModel {
       status: data['status'] as String? ?? 'approved',
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
     );
+  }
+
+  factory ResourceModel.fromSupabase(Map<String, dynamic> data) {
+    final rawAttachments = data['attachments'] as List? ?? const [];
+    return ResourceModel(
+      id: data['id'] as String,
+      subsection: data['subsection'] as String? ?? 'others',
+      title: data['title'] as String? ?? '',
+      departmentId: data['department_id'] as String? ?? '',
+      courseCode: data['course_code'] as String? ?? '',
+      courseTitle: data['course_title'] as String? ?? '',
+      term: data['term'] as String? ?? '',
+      description: data['description'] as String?,
+      attachments: rawAttachments
+          .map((item) => ResourceAttachment.fromMap(
+              Map<String, dynamic>.from(item as Map)))
+          .toList(),
+      uploaderUid: data['uploader_uid'] as String? ?? '',
+      uploaderName: data['uploader_name'] as String? ?? 'Student',
+      status: data['status'] as String? ?? 'approved',
+      createdAt: supabaseDateTime(data['created_at']),
+    );
+  }
+
+  Map<String, dynamic> toSupabaseMap() {
+    return {
+      'id': id,
+      'subsection': subsection,
+      'title': title,
+      'department_id': departmentId,
+      'course_code': courseCode,
+      'course_title': courseTitle,
+      'term': term,
+      'description': description,
+      'attachments': attachments.map((attachment) => attachment.toMap()).toList(),
+      'uploader_uid': uploaderUid,
+      'uploader_name': uploaderName,
+      'status': status,
+      if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
+    };
   }
 
   Map<String, dynamic> toMap() {

@@ -20,6 +20,14 @@ class DepartmentModel {
     );
   }
 
+  factory DepartmentModel.fromSupabase(Map<String, dynamic> data) {
+    return DepartmentModel(
+      id: data['id'] as String,
+      name: data['name'] as String? ?? '',
+      code: data['code'] as String? ?? '',
+    );
+  }
+
   Map<String, dynamic> toMap() {
     return {
       'name': name,
@@ -46,6 +54,15 @@ class RoomModel {
     return RoomModel(
       id: doc.id,
       roomNo: data['roomNo'] as String? ?? '',
+      building: data['building'] as String?,
+      floor: data['floor'] as String?,
+    );
+  }
+
+  factory RoomModel.fromSupabase(Map<String, dynamic> data) {
+    return RoomModel(
+      id: data['id'] as String,
+      roomNo: data['room_no'] as String? ?? '',
       building: data['building'] as String?,
       floor: data['floor'] as String?,
     );

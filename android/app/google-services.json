@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "353169000802",
+    "project_id": "reportbox-e588f",
+    "storage_bucket": "reportbox-e588f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:353169000802:android:494cc81852e2749a13043b",
+        "android_client_info": {
+          "package_name": "bd.edu.diu.reportbox.diu_report_box"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAhd99af8-lS5pI3sn27VMQhmB79wKsi14"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

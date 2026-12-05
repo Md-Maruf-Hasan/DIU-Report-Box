@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'supabase_model_utils.dart';
 
 class QaPostModel {
   final String id;
@@ -40,6 +41,21 @@ class QaPostModel {
       likeCount: (data['likeCount'] as num?)?.toInt() ?? 0,
       commentCount: (data['commentCount'] as num?)?.toInt() ?? 0,
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
+    );
+  }
+
+  factory QaPostModel.fromSupabase(Map<String, dynamic> data) {
+    return QaPostModel(
+      id: data['id'] as String,
+      title: data['title'] as String? ?? '',
+      body: data['body'] as String? ?? '',
+      imageUrl: data['image_path'] as String?,
+      isAnonymous: data['is_anonymous'] as bool? ?? false,
+      authorUid: data['author_uid'] as String?,
+      authorName: data['author_name'] as String?,
+      likeCount: (data['like_count'] as num?)?.toInt() ?? 0,
+      commentCount: (data['comment_count'] as num?)?.toInt() ?? 0,
+      createdAt: supabaseDateTime(data['created_at']),
     );
   }
 
@@ -86,6 +102,17 @@ class CommentModel {
       authorUid: data['authorUid'] as String?,
       authorName: data['authorName'] as String?,
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
+    );
+  }
+
+  factory CommentModel.fromSupabase(Map<String, dynamic> data) {
+    return CommentModel(
+      id: data['id'] as String,
+      text: data['text'] as String? ?? '',
+      isAnonymous: data['is_anonymous'] as bool? ?? false,
+      authorUid: data['author_uid'] as String?,
+      authorName: data['author_name'] as String?,
+      createdAt: supabaseDateTime(data['created_at']),
     );
   }
 

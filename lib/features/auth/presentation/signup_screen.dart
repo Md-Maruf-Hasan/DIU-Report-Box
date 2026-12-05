@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../app/demo_mode.dart';
 import '../../../core/validators.dart';
 import 'auth_providers.dart';
 
@@ -22,6 +23,16 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   String _selectedDepartment = 'SWE';
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (mounted && !ref.read(demoModeProvider)) {
+        ref.read(authControllerProvider.notifier).clearError();
+      }
+    });
+  }
 
   final List<Map<String, String>> _departments = [
     {'code': 'SWE', 'name': 'Software Engineering'},
@@ -57,7 +68,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         );
 
     if (success && mounted) {
-      context.go('/verify-email');
+      context.go('/lost-found');
     }
   }
 
@@ -87,7 +98,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                       border: Border.all(color: Colors.red.shade200),
                     ),
                     child: Text(
-                      authState.error.toString().replaceAll('Exception: ', ''),
+                      formatAuthError(authState.error!),
                       style: TextStyle(color: Colors.red.shade800),
                     ),
                   ),

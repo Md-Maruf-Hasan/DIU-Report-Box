@@ -240,7 +240,7 @@ class _LoginForm extends StatelessWidget {
                     border: Border.all(color: Colors.red.shade200),
                   ),
                   child: Text(
-                    authState.error.toString().replaceAll('Exception: ', ''),
+                    formatAuthError(authState.error!),
                     style: TextStyle(color: Colors.red.shade800),
                   ),
                 ),
@@ -294,7 +294,18 @@ class _LoginForm extends StatelessWidget {
                     ],
                   ),
                   TextButton(
-                    onPressed: () => context.push('/forgot-password'),
+                    onPressed: () async {
+                      await context.push('/forgot-password');
+                      if (context.mounted) {
+                        final container =
+                            ProviderScope.containerOf(context, listen: false);
+                        if (!container.read(demoModeProvider)) {
+                          container
+                              .read(authControllerProvider.notifier)
+                              .clearError();
+                        }
+                      }
+                    },
                     child: const Text(
                       'Forgot password?',
                       style: TextStyle(fontSize: 14),
@@ -335,7 +346,18 @@ class _LoginForm extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               TextButton(
-                onPressed: () => context.push('/signup'),
+                onPressed: () async {
+                  await context.push('/signup');
+                  if (context.mounted) {
+                    final container =
+                        ProviderScope.containerOf(context, listen: false);
+                    if (!container.read(demoModeProvider)) {
+                      container
+                          .read(authControllerProvider.notifier)
+                          .clearError();
+                    }
+                  }
+                },
                 child: const Text(
                   'Create account',
                   style: TextStyle(

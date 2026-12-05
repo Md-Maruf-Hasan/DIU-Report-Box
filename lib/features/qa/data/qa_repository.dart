@@ -1,52 +1,42 @@
 import 'dart:io';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/models/qa_post_model.dart';
 import '../../../core/services/supabase_storage_service.dart';
 
 class QaRepository {
-  final FirebaseFirestore _firestore;
-  final FirebaseFunctions _functions;
+  final SupabaseClient _supabase;
   final SupabaseStorageService _storage;
   final FirebaseAuth _auth;
 
   QaRepository({
-    FirebaseFirestore? firestore,
-    FirebaseFunctions? functions,
+    SupabaseClient? supabase,
     SupabaseStorageService? storage,
     FirebaseAuth? auth,
-  })  : _firestore = firestore ?? FirebaseFirestore.instance,
-        _functions = functions ?? FirebaseFunctions.instance,
+  })  : _supabase = supabase ?? Supabase.instance.client,
         _storage = storage ?? SupabaseStorageService(),
         _auth = auth ?? FirebaseAuth.instance;
 
   Stream<List<QaPostModel>> watchFeed({
-    String sortBy = 'newest', // 'newest' | 'active'
+    String sortBy = 'newest',
     String searchQuery = '',
   }) {
-    Query query = _firestore.collection('qaPosts');
-
-    if (sortBy == 'active') {
-      query = query.orderBy('commentCount', descending: true);
-    } else {
-      query = query.orderBy('createdAt', descending: true);
-    }
-
-    return query.snapshots().map((snapshot) {
-      final list =
-          snapshot.docs.map((doc) => QaPostModel.fromFirestore(doc)).toList();
-      if (searchQuery.trim().isNotEmpty) {
-        final q = searchQuery.trim().toLowerCase();
-        return list
-            .where((item) =>
-                item.title.toLowerCase().contains(q) ||
-                item.body.toLowerCase().contains(q))
-            .toList();
-      }
-      return list;
-    });
+    final orderColumn = sortBy == 'active' ? 'comment_count' : 'created_at';
+    return _supabase
+        .from('qa_posts')
+        .stream(primaryKey: ['id'])
+        .order(orderColumn, ascending: false)
+        .asyncMap((rows) async {
+          final posts = await Future.wait(rows.map(_withSignedImage));
+          final query = searchQuery.trim().toLowerCase();
+          if (query.isEmpty) return posts;
+          return posts
+              .where((post) =>
+                  post.title.toLowerCase().contains(query) ||
+                  post.body.toLowerCase().contains(query))
+              .toList();
+        });
   }
 
   Future<void> createPost({
@@ -56,54 +46,48 @@ class QaRepository {
     File? imageFile,
   }) async {
     final user = _auth.currentUser;
-    if (user == null) throw Exception('Must be logged in');
+    if (user == null) throw StateError('Must be logged in');
 
-    String? imageUrl;
+    String? imagePath;
     if (imageFile != null) {
-      final tempId = const Uuid().v4();
-      imageUrl = await _storage.uploadFile(
+      imagePath = await _storage.uploadFile(
         file: imageFile,
-        folder: 'qa/$tempId',
+        folder: 'qa/${const Uuid().v4()}',
         contentType: 'image/jpeg',
       );
     }
 
     if (isAnonymous) {
-      // Must call Cloud Function to protect identity server-side
-      final callable = _functions.httpsCallable('createAnonymousPost');
-      await callable.call({
-        'title': title,
-        'body': body,
-        'imageUrl': imageUrl,
+      await _supabase.rpc('create_anonymous_qa_post', params: {
+        'p_title': title,
+        'p_body': body,
+        'p_image_path': imagePath,
       });
-    } else {
-      final userDoc = await _firestore.collection('users').doc(user.uid).get();
-      final authorName = userDoc.data()?['name'] ?? 'Student';
-
-      await _firestore.collection('qaPosts').add({
-        'title': title,
-        'body': body,
-        'imageUrl': imageUrl,
-        'isAnonymous': false,
-        'authorUid': user.uid,
-        'authorName': authorName,
-        'likeCount': 0,
-        'commentCount': 0,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      return;
     }
+
+    final userData = await _supabase
+        .from('users')
+        .select('name')
+        .eq('id', user.uid)
+        .maybeSingle();
+    await _supabase.from('qa_posts').insert({
+      'title': title,
+      'body': body,
+      'image_path': imagePath,
+      'is_anonymous': false,
+      'author_uid': user.uid,
+      'author_name': userData?['name'] as String? ?? 'Student',
+    });
   }
 
   Stream<List<CommentModel>> watchComments(String postId) {
-    return _firestore
-        .collection('qaPosts')
-        .doc(postId)
-        .collection('comments')
-        .orderBy('createdAt', descending: false)
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => CommentModel.fromFirestore(doc))
-            .toList());
+    return _supabase
+        .from('qa_comments')
+        .stream(primaryKey: ['id'])
+        .eq('post_id', postId)
+        .order('created_at')
+        .map((rows) => rows.map(CommentModel.fromSupabase).toList());
   }
 
   Future<void> addComment({
@@ -112,92 +96,72 @@ class QaRepository {
     required bool isAnonymous,
   }) async {
     final user = _auth.currentUser;
-    if (user == null) throw Exception('Must be logged in');
+    if (user == null) throw StateError('Must be logged in');
 
     if (isAnonymous) {
-      final callable = _functions.httpsCallable('createAnonymousComment');
-      await callable.call({
-        'postId': postId,
-        'text': text,
+      await _supabase.rpc('create_anonymous_qa_comment', params: {
+        'p_post_id': postId,
+        'p_text': text,
       });
-    } else {
-      final userDoc = await _firestore.collection('users').doc(user.uid).get();
-      final authorName = userDoc.data()?['name'] ?? 'Student';
-
-      final commentRef = _firestore
-          .collection('qaPosts')
-          .doc(postId)
-          .collection('comments')
-          .doc();
-
-      final batch = _firestore.batch();
-      batch.set(commentRef, {
-        'text': text,
-        'isAnonymous': false,
-        'authorUid': user.uid,
-        'authorName': authorName,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-      batch.update(_firestore.collection('qaPosts').doc(postId), {
-        'commentCount': FieldValue.increment(1),
-      });
-
-      await batch.commit();
+      return;
     }
+
+    final userData = await _supabase
+        .from('users')
+        .select('name')
+        .eq('id', user.uid)
+        .maybeSingle();
+    await _supabase.from('qa_comments').insert({
+      'post_id': postId,
+      'text': text,
+      'is_anonymous': false,
+      'author_uid': user.uid,
+      'author_name': userData?['name'] as String? ?? 'Student',
+    });
   }
 
   Stream<bool> isLiked(String postId) {
     final user = _auth.currentUser;
     if (user == null) return Stream.value(false);
-    return _firestore
-        .collection('qaPosts')
-        .doc(postId)
-        .collection('likes')
-        .doc(user.uid)
-        .snapshots()
-        .map((doc) => doc.exists);
+    return _supabase
+        .from('qa_likes')
+        .stream(primaryKey: ['post_id', 'user_id'])
+        .eq('post_id', postId)
+        .map((rows) => rows.any((row) => row['user_id'] == user.uid));
   }
 
   Future<void> toggleLike(String postId) async {
     final user = _auth.currentUser;
-    if (user == null) return;
-
-    final likeRef = _firestore
-        .collection('qaPosts')
-        .doc(postId)
-        .collection('likes')
-        .doc(user.uid);
-    final postRef = _firestore.collection('qaPosts').doc(postId);
-
-    final likeSnap = await likeRef.get();
-    if (likeSnap.exists) {
-      await likeRef.delete();
-      await postRef.update({'likeCount': FieldValue.increment(-1)});
+    if (user == null) throw StateError('Must be logged in');
+    final existing = await _supabase
+        .from('qa_likes')
+        .select('post_id')
+        .eq('post_id', postId)
+        .eq('user_id', user.uid)
+        .maybeSingle();
+    if (existing == null) {
+      await _supabase.from('qa_likes').insert({
+        'post_id': postId,
+        'user_id': user.uid,
+      });
     } else {
-      await likeRef.set({'createdAt': FieldValue.serverTimestamp()});
-      await postRef.update({'likeCount': FieldValue.increment(1)});
+      await _supabase
+          .from('qa_likes')
+          .delete()
+          .eq('post_id', postId)
+          .eq('user_id', user.uid);
     }
   }
 
   Future<void> deletePost(QaPostModel post) async {
-    if (post.isAnonymous) {
-      final callable = _functions.httpsCallable('deleteAnonymousPost');
-      await callable.call({'postId': post.id});
-    } else {
-      await _firestore.collection('qaPosts').doc(post.id).delete();
-    }
+    await _supabase.rpc('delete_qa_post', params: {'p_post_id': post.id});
   }
 
   Future<void> deleteComment(String postId, CommentModel comment) async {
-    await _firestore
-        .collection('qaPosts')
-        .doc(postId)
-        .collection('comments')
-        .doc(comment.id)
-        .delete();
-    await _firestore.collection('qaPosts').doc(postId).update({
-      'commentCount': FieldValue.increment(-1),
-    });
+    await _supabase.rpc(
+      'delete_qa_comment',
+      params: {'p_comment_id': comment.id},
+    );
   }
 
   Future<void> reportQaContent({
@@ -206,14 +170,30 @@ class QaRepository {
     required String reason,
   }) async {
     final user = _auth.currentUser;
-    if (user == null) return;
-    await _firestore.collection('moderationReports').add({
-      'targetType': targetType,
-      'targetId': targetId,
+    if (user == null) throw StateError('Must be logged in');
+    await _supabase.from('moderation_reports').insert({
+      'target_type': targetType,
+      'target_id': targetId,
       'reason': reason,
-      'byUid': user.uid,
-      'handled': false,
-      'createdAt': FieldValue.serverTimestamp(),
+      'by_uid': user.uid,
     });
+  }
+
+  Future<QaPostModel> _withSignedImage(Map<String, dynamic> row) async {
+    final post = QaPostModel.fromSupabase(row);
+    final path = post.imageUrl;
+    if (path == null) return post;
+    return QaPostModel(
+      id: post.id,
+      title: post.title,
+      body: post.body,
+      imageUrl: await _storage.resolveUrl(path),
+      isAnonymous: post.isAnonymous,
+      authorUid: post.authorUid,
+      authorName: post.authorName,
+      likeCount: post.likeCount,
+      commentCount: post.commentCount,
+      createdAt: post.createdAt,
+    );
   }
 }

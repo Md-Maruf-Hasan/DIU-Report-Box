@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,7 +13,6 @@ import '../features/auth/presentation/auth_providers.dart';
 import '../features/auth/presentation/forgot_password_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/signup_screen.dart';
-import '../features/auth/presentation/verify_email_screen.dart';
 import '../features/home/presentation/home_shell.dart';
 import '../features/lost_found/presentation/create_lost_found_screen.dart';
 import '../features/lost_found/presentation/lost_found_detail_screen.dart';
@@ -33,22 +33,40 @@ final _qaNavKey = GlobalKey<NavigatorState>();
 final _reportNavKey = GlobalKey<NavigatorState>();
 final _resourceNavKey = GlobalKey<NavigatorState>();
 
+class _RouterRefreshNotifier extends ChangeNotifier {
+  void refresh() => notifyListeners();
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   final demoPreview = ref.watch(demoModeProvider) || useDemoMode;
-  final authState = demoPreview ? null : ref.watch(authStateChangesProvider);
+  final refreshNotifier = _RouterRefreshNotifier();
+  ref.onDispose(refreshNotifier.dispose);
+
+  if (!demoPreview) {
+    ref.listen<AsyncValue<User?>>(
+      authStateChangesProvider,
+      (_, __) => refreshNotifier.refresh(),
+    );
+  }
 
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/login',
+    refreshListenable: demoPreview ? null : refreshNotifier,
     redirect: (context, state) {
       if (demoPreview) return null;
 
-      final currentAuthState = authState!;
-      final user = currentAuthState.value;
+      final currentAuthState = ref.read(authStateChangesProvider);
+      final user = FirebaseAuth.instance.currentUser ?? currentAuthState.value;
       final isAuthLoading = currentAuthState.isLoading;
       final location = state.matchedLocation;
 
       if (isAuthLoading) return null;
+
+      // Allow sign-up flow to finish profile sync before redirecting
+      if (location == '/signup' && ref.read(authControllerProvider).isLoading) {
+        return null;
+      }
 
       final isAuthRoute = location == '/login' ||
           location == '/signup' ||
@@ -59,12 +77,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         return isAuthRoute ? null : '/login';
       }
 
-      // 2. Signed in but email unverified
-      if (!user.emailVerified) {
-        return location == '/verify-email' ? null : '/verify-email';
-      }
-
-      // 3. Signed in & verified
+      // 2. Signed in
       if (isAuthRoute || location == '/verify-email') {
         return '/lost-found';
       }
@@ -80,10 +93,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/signup',
         builder: (context, state) => const SignUpScreen(),
-      ),
-      GoRoute(
-        path: '/verify-email',
-        builder: (context, state) => const VerifyEmailScreen(),
       ),
       GoRoute(
         path: '/forgot-password',

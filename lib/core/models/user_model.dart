@@ -43,6 +43,36 @@ class UserModel {
     );
   }
 
+  factory UserModel.fromSupabase(Map<String, dynamic> data) {
+    final rawCreatedAt = data['created_at'];
+    return UserModel(
+      uid: data['id'] as String,
+      name: data['name'] as String? ?? '',
+      email: data['email'] as String? ?? '',
+      bio: data['bio'] as String? ?? '',
+      studentId: data['student_id'] as String?,
+      departmentId: data['department_id'] as String? ?? '',
+      role: data['role'] as String? ?? 'student',
+      photoUrl: data['photo_url'] as String?,
+      fcmTokens: List<String>.from(data['fcm_tokens'] as List? ?? const []),
+      createdAt: rawCreatedAt is String ? DateTime.tryParse(rawCreatedAt) : null,
+    );
+  }
+
+  Map<String, dynamic> toSupabaseMap() {
+    return {
+      'id': uid,
+      'name': name,
+      'email': email,
+      'bio': bio,
+      'student_id': studentId,
+      'department_id': departmentId.isEmpty ? null : departmentId,
+      'photo_url': photoUrl,
+      'fcm_tokens': fcmTokens,
+      if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
+    };
+  }
+
   Map<String, dynamic> toMap() {
     return {
       'name': name,
