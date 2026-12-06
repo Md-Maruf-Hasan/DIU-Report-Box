@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
 import '../../../core/validators.dart';
 import '../../../app/demo_mode.dart';
 import 'auth_providers.dart';
@@ -40,8 +42,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           _passwordController.text,
         );
 
+    // TEMPORARY FIREBASE TOKEN DIAGNOSTIC
     if (success && mounted) {
-      context.go('/lost-found');
+      try {
+        final user = FirebaseAuth.instance.currentUser;
+
+        if (user == null) {
+          debugPrint('[Auth Diagnostic] No Firebase user is signed in.');
+        } else {
+          final tokenResult = await user.getIdTokenResult(true);
+
+          debugPrint('========== FIREBASE TOKEN CLAIMS ==========');
+          debugPrint('UID: ${user.uid}');
+          debugPrint('Claims: ${tokenResult.claims}');
+          debugPrint('===========================================');
+        }
+      } catch (e) {
+        debugPrint('[Firebase Token Diagnostic Error] $e');
+      }
+
+      if (mounted) {
+        context.go('/lost-found');
+      }
     }
   }
 
@@ -470,6 +492,7 @@ class _WelcomePainter extends CustomPainter {
     for (final point in rain) {
       canvas.drawCircle(point, 1.2, glowPaint);
     }
+
     for (var i = 0; i < 8; i++) {
       final x = (i * 41 + 54) % size.width;
       final y = 76 + (i * 37) % 155;
@@ -483,6 +506,7 @@ class _WelcomePainter extends CustomPainter {
     final wavePaint = Paint()
       ..color = const Color(0xFF1C9BCF).withOpacity(0.55)
       ..style = PaintingStyle.fill;
+
     final path = Path()
       ..moveTo(0, size.height * .63)
       ..quadraticBezierTo(size.width * .18, size.height * .56, size.width * .36,
@@ -494,11 +518,13 @@ class _WelcomePainter extends CustomPainter {
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
+
     canvas.drawPath(path, wavePaint);
 
     final wavePaint2 = Paint()
       ..color = const Color(0xFF075D98).withOpacity(0.28)
       ..style = PaintingStyle.fill;
+
     final path2 = Path()
       ..moveTo(0, size.height * .82)
       ..quadraticBezierTo(size.width * .24, size.height * .70, size.width * .48,
@@ -508,6 +534,7 @@ class _WelcomePainter extends CustomPainter {
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
+
     canvas.drawPath(path2, wavePaint2);
   }
 

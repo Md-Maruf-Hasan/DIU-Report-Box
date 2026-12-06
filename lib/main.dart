@@ -105,4 +105,18 @@ class DiuReportBoxApp extends ConsumerWidget {
       routerConfig: router,
     );
   }
+
+  Future<void> checkSupabaseAuth() async {
+    try {
+      final result = await Supabase.instance.client.rpc('get_auth_info');
+
+      debugPrint('========== AUTH DIAGNOSTIC ==========');
+      debugPrint('UID: ${result['uid']}');
+      debugPrint('ROLE: ${result['role']}');
+      debugPrint('ISSUER: ${result['issuer']}');
+      debugPrint('=====================================');
+    } catch (e) {
+      debugPrint('[Auth Diagnostic Error] $e');
+    }
+  }
 }
