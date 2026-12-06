@@ -3,24 +3,26 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
 import 'app/constants.dart';
 import 'app/demo_preview.dart';
 import 'app/router.dart';
 import 'app/theme.dart';
 import 'firebase_options.dart';
 
-bool _firebaseInitFailed = false;
-bool _supabaseInitFailed = false;
-
-bool get useDemoMode =>
-    AppConstants.demoPreview || _firebaseInitFailed || _supabaseInitFailed;
+bool get useDemoMode => AppConstants.demoPreview;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  debugPrint('[App] demoPreview = ${AppConstants.demoPreview}');
+
   if (!AppConstants.demoPreview) {
-    await _initServices();
+    final error = await _initServices();
+    if (error != null) {
+      debugPrint('[App] $error');
+      runApp(StartupErrorApp(message: error));
+      return;
+    }
   }
 
   runApp(
@@ -31,7 +33,8 @@ Future<void> main() async {
   );
 }
 
-Future<void> _initServices() async {
+/// Returns null on success, or a description of what failed.
+Future<String?> _initServices() async {
   // 1. Firebase
   try {
     await Firebase.initializeApp(
@@ -39,21 +42,13 @@ Future<void> _initServices() async {
     );
     debugPrint('[Firebase] Initialized successfully.');
   } catch (e) {
-    debugPrint('[Firebase] Initialization failed: $e');
-    debugPrint('[App] Falling back to demo preview mode.');
-    _firebaseInitFailed = true;
-    return;
+    return 'Firebase initialization failed:\n$e';
   }
 
   // 2. Supabase
   if (AppConstants.supabaseUrl.isEmpty ||
       AppConstants.supabaseAnonKey.isEmpty) {
-    debugPrint(
-      '[Supabase] Not configured; pass SUPABASE_URL and SUPABASE_ANON_KEY.',
-    );
-    debugPrint('[App] Falling back to demo preview mode.');
-    _supabaseInitFailed = true;
-    return;
+    return 'Supabase URL or key is empty. Check constants.dart.';
   }
 
   try {
@@ -66,9 +61,30 @@ Future<void> _initServices() async {
     );
     debugPrint('[Supabase] Initialized successfully.');
   } catch (e) {
-    debugPrint('[Supabase] Initialization failed: $e');
-    debugPrint('[App] Falling back to demo preview mode.');
-    _supabaseInitFailed = true;
+    return 'Supabase initialization failed:\n$e';
+  }
+
+  return null;
+}
+
+class StartupErrorApp extends StatelessWidget {
+  const StartupErrorApp({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: SelectableText(message),
+          ),
+        ),
+      ),
+    );
   }
 }
 

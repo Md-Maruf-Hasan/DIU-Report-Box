@@ -3,12 +3,20 @@ class AppConstants {
   static const String appName = 'DIU Report Box';
   static const String allowedEmailDomain = 'diu.edu.bd';
 
-  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const String supabaseAnonKey =
-      String.fromEnvironment('SUPABASE_ANON_KEY');
+  // The publishable key is meant for client apps.
+  // Never put a secret or service_role key here.
+  static const String supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://ktvpzzggmvvqzvgdiuhr.supabase.co',
+  );
+  static const String supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+    defaultValue: 'sb_publishable_MMpfx0TQLZkAYZxgPSr6IA_uSJzv1PC',
+  );
   static const String supabaseStorageBucket = String.fromEnvironment(
-      'SUPABASE_STORAGE_BUCKET',
-      defaultValue: 'app-files');
+    'SUPABASE_STORAGE_BUCKET',
+    defaultValue: 'app-files',
+  );
 
   static const int minPasswordLength = 8;
   static const int minReportDescLength = 15;
